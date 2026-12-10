@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Netflix + ČSFD hodnotenie",
+  "version": "0.4.3",
+  "description": "Zobrazuje hodnotenie z ČSFD priamo na dlaždiciach filmov a seriálov na Netflixe. Neoficiálny prototyp.",
+  "permissions": ["storage"],
+  "host_permissions": ["https://www.csfd.cz/*"],
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.netflix.com/*"],
+      "js": ["src/normalize.js", "src/content.js"],
+      "css": ["src/content.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}
