@@ -19,4 +19,4 @@ globalThis.ncsfdCacheKey = (title) => 'v2:' + globalThis.ncsfdNormalizeTitle(tit
 
 // Bump when matching changes: older stored entries are then shown as they are
 // but count as stale, so they are fetched again in the background.
-globalThis.ncsfdMatchVersion = 2;
+globalThis.ncsfdMatchVersion = 3;

@@ -53,6 +53,23 @@ test('rankCandidates puts rated hits first and skips episodes', () => {
   assert.equal(pickCandidate([]), null);
 });
 
+test('rankCandidates puts a rated exact title first (Arcane)', () => {
+  // ČSFD lists seven films before the series for "Arcane".
+  const hit = (id, title, color, type = 'film') => ({ id, title, color, type });
+  const results = [
+    hit(1, 'Arcane', 'unknown'),
+    hit(2, 'Tobias and the Arcane Merchant', 'unknown'),
+    hit(3, 'Corto Maltese : La cour secrète des Arcanes', 'average'),
+    hit(4, "L'arcano incantatore", 'good'),
+    hit(5, 'Arcane', 'good', 'seriál'),
+    hit(6, 'Arcane - Season 2', 'good', 'série')
+  ];
+  assert.deepEqual(rankCandidates(results, 3, 'Arcane').map((r) => r.id), [5, 3, 4]);
+  // Friends: no rated hit is titled "Friends", the unrated namesake stays behind.
+  const friends = [hit(1, 'Kamarád taky rád', 'good'), hit(2, 'Friends', 'unknown'), hit(3, 'Přátelé', 'good', 'seriál')];
+  assert.deepEqual(rankCandidates(friends, 3, 'Friends').map((r) => r.id), [1, 3, 2]);
+});
+
 test('searchQueries splits long "Series: Subtitle" names', () => {
   assert.deepEqual(searchQueries('Oblivion'), ['Oblivion']);
   assert.deepEqual(searchQueries('The Hunger Games: The Ballad of Songbirds and Snakes'), [

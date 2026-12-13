@@ -121,7 +121,7 @@ async function search(netflixTitle, lane) {
 }
 
 async function lookup(netflixTitle, lane) {
-  const candidates = rankCandidates(await search(netflixTitle, lane));
+  const candidates = rankCandidates(await search(netflixTitle, lane), 3, netflixTitle);
   if (!candidates.length) return { status: 'missing' };
 
   // Open hits in ČSFD's order and stop at the first whose names include the

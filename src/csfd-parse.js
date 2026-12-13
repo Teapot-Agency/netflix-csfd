@@ -113,11 +113,21 @@ export function parseMovie(html) {
 // single episodes and seasons are never what a Netflix tile means.
 const SKIP_TYPES = new Set(['epizoda', 'série']);
 
-export function rankCandidates(results, max = 3) {
+// Order: rated hits titled exactly like the Netflix title, other rated hits,
+// unrated exact namesakes, the rest. So "Arcane" (the rated series, listed
+// after seven films) beats rated films that only contain the word, while an
+// unrated namesake film still loses to a rated series ("Friends" → Přátelé,
+// whose search title is Czech).
+export function rankCandidates(results, max = 3, netflixTitle = null) {
   const usable = results.filter((r) => !SKIP_TYPES.has(r.type));
-  const rated = usable.filter((r) => r.color !== 'unknown');
-  const unrated = usable.filter((r) => r.color === 'unknown');
-  return [...rated, ...unrated].slice(0, max);
+  const wanted = netflixTitle ? normalizeTitle(netflixTitle) : null;
+  const exact = (r) => wanted !== null && normalizeTitle(r.title) === wanted;
+  const rank = (r) => (r.color === 'unknown' ? 2 : 0) + (exact(r) ? 0 : 1);
+  return usable
+    .map((r, i) => ({ r, i }))
+    .sort((a, b) => rank(a.r) - rank(b.r) || a.i - b.i)
+    .map(({ r }) => r)
+    .slice(0, max);
 }
 
 // Back-compat helper used by tests: the hit we try first.
