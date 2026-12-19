@@ -16,7 +16,7 @@ export function decodeEntities(text) {
 
 // One implementation for content script and service worker, see normalize.js.
 export const normalizeTitle = (title) => globalThis.ncsfdNormalizeTitle(title);
-export const cacheKey = (title) => globalThis.ncsfdCacheKey(title);
+export const cacheKey = globalThis.ncsfdCacheKey;
 export const MATCH_VERSION = globalThis.ncsfdMatchVersion;
 
 // Anubis "Making sure you're not a bot" page. The extension never solves it;
