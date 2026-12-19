@@ -40,6 +40,11 @@
     return container.querySelector('.fallback-text')?.textContent?.trim() || null;
   }
 
+  function tileNetflixId(container) {
+    const link = container.matches('a') ? container : container.querySelector('a[href]');
+    return globalThis.ncsfdNetflixId(link?.getAttribute('href'));
+  }
+
   function badgeHost(container) {
     const host =
       container.querySelector('[data-uia="card-image-focus-host"]') ||
@@ -75,7 +80,7 @@
   }
 
   function render(badge, title, data) {
-    const sig = data ? `${data.status}|${data.rating}|${data.color}|${data.confident}` : 'loading';
+    const sig = data ? `${data.status}|${data.rating}|${data.color}|${data.confident}|${data.url}|${data.year}` : 'loading';
     if (badge.dataset.sig === sig && badge.dataset.for === title) return;
     badge.dataset.sig = sig;
     badge.dataset.for = title;
@@ -125,14 +130,16 @@
     badge.dataset.href = data.url;
   }
 
-  // Badge from what is known now; returns the tile's cache key.
-  function paint(container) {
+  function tileLookup(container) {
     const title = tileTitle(container);
     if (!title) return null;
-    const key = cacheKey(title);
+    const netflixId = tileNetflixId(container);
+    return { title, netflixId, key: cacheKey(title, netflixId) };
+  }
+
+  function paint(container, { title, key }) {
     container.dataset.ncsfdKey = key;
     render(makeBadge(badgeHost(container)), title, known.get(key));
-    return key;
   }
 
   function needsRequest(key) {
@@ -152,12 +159,11 @@
   let inFlight = 0;
   const resent = new Map(); // key -> resends after a dropped answer
 
-  function request(title, priority) {
-    const key = cacheKey(title);
+  function request({ key, title, netflixId }, priority) {
     if (!needsRequest(key)) return;
     requested.add(key);
     stale.delete(key);
-    waiting[priority === 'low' ? 'low' : 'high'].push({ key, title, priority });
+    waiting[priority === 'low' ? 'low' : 'high'].push({ key, title, netflixId, priority });
     drain();
   }
 
@@ -173,10 +179,10 @@
     }
   }
 
-  async function ask({ key, title, priority }) {
+  async function ask({ key, title, netflixId, priority }) {
     let data;
     try {
-      data = await chrome.runtime.sendMessage({ type: 'csfd-rating', title, priority });
+      data = await chrome.runtime.sendMessage({ type: 'csfd-rating', title, netflixId, priority });
     } catch {
       if (chrome.runtime?.id) {
         // The service worker was stopped and restarted; ask again shortly.
@@ -185,7 +191,7 @@
         resent.set(key, retries);
         if (retries <= 5) {
           setTimeout(() => {
-            waiting[priority === 'low' ? 'low' : 'high'].push({ key, title, priority });
+            waiting[priority === 'low' ? 'low' : 'high'].push({ key, title, netflixId, priority });
             drain();
           }, 1000);
           return;
@@ -220,8 +226,8 @@
     (entries) => {
       for (const entry of entries) {
         if (!entry.isIntersecting || !ready) continue;
-        const title = tileTitle(entry.target);
-        if (title) request(title, 'high');
+        const lookup = tileLookup(entry.target);
+        if (lookup) request(lookup, 'high');
       }
     },
     { rootMargin: '200px' }
@@ -234,8 +240,10 @@
     const grid = findGrid();
     rowsHidden = 0;
     for (const container of document.querySelectorAll(TILE_SELECTOR)) {
-      const key = paint(container);
-      if (!key) continue;
+      const lookup = tileLookup(container);
+      if (!lookup) continue;
+      const { key } = lookup;
+      paint(container, lookup);
       if (!watched.has(container)) {
         watched.add(container);
         visible.observe(container);
@@ -246,10 +254,10 @@
         hideRowTile(container, known.get(key));
       }
       if (inGrid && needsRequest(key)) {
-        request(tileTitle(container), inViewport(container) ? 'high' : 'low');
+        request(lookup, inViewport(container) ? 'high' : 'low');
       } else if (needsRequest(key) && inViewport(container, 0)) {
         // Netflix recycles tile nodes; the observer will not fire again for those.
-        request(tileTitle(container), 'high');
+        request(lookup, 'high');
       }
     }
     updateGrid(grid);
@@ -600,7 +608,12 @@
     if (touched) schedule();
   });
 
-  new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+  new MutationObserver(schedule).observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['href', 'aria-label']
+  });
 
   chrome.storage.local.get(null).then((all) => {
     const now = Date.now();

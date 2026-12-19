@@ -15,7 +15,30 @@ globalThis.ncsfdNormalizeTitle = function normalizeTitle(title) {
     .trim();
 };
 
-globalThis.ncsfdCacheKey = (title) => 'v2:' + globalThis.ncsfdNormalizeTitle(title);
+// AIDEV-NOTE: Use verified Netflix IDs for titles that ČSFD search confuses with a namesake.
+const csfdMatchesByNetflixId = new Map([
+  ['81199139', { id: 236957, title: 'Duna', year: 2021 }]
+]);
+
+globalThis.ncsfdKnownMatch = (netflixId) => csfdMatchesByNetflixId.get(netflixId);
+
+globalThis.ncsfdNetflixId = function netflixIdFromHref(href) {
+  if (!href) return null;
+  let url;
+  try {
+    url = new URL(href, 'https://www.netflix.com');
+  } catch {
+    return null;
+  }
+  if (url.origin !== 'https://www.netflix.com') return null;
+  const id = url.searchParams.get('jbv') ?? url.pathname.match(/^\/(?:title|watch)\/(\d+)\/?$/)?.[1];
+  return /^\d+$/.test(id ?? '') ? id : null;
+};
+
+globalThis.ncsfdCacheKey = (title, netflixId) => {
+  const match = globalThis.ncsfdKnownMatch(netflixId);
+  return match ? `v2:netflix:${netflixId}:${match.id}` : 'v2:' + globalThis.ncsfdNormalizeTitle(title);
+};
 
 // Bump when matching changes: older stored entries are then shown as they are
 // but count as stale, so they are fetched again in the background.

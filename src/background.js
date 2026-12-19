@@ -96,7 +96,7 @@ async function run(url) {
   return html;
 }
 
-function toResult(hit, movie, netflixTitle) {
+function toResult(hit, movie, confident) {
   return {
     status: 'ok',
     id: hit.id,
@@ -106,9 +106,7 @@ function toResult(hit, movie, netflixTitle) {
     rating: movie.rating,
     votes: movie.votes,
     color: movie.color !== 'unknown' ? movie.color : hit.color,
-    // Netflix tiles give no year, so a film whose ČSFD names (Czech, original,
-    // SK, EN...) do not include the Netflix title is a guess and the badge says so.
-    confident: namesMatch(movie, netflixTitle)
+    confident
   };
 }
 
@@ -120,7 +118,15 @@ async function search(netflixTitle, lane) {
   return [];
 }
 
-async function lookup(netflixTitle, lane) {
+async function lookup(netflixTitle, netflixId, lane) {
+  const match = globalThis.ncsfdKnownMatch(netflixId);
+  if (match) {
+    const url = movieUrl(match.id);
+    const movie = parseMovie(await fetchCsfd(url, lane));
+    if (!movie.title) throw new Error('ČSFD nevrátilo detail filmu');
+    return toResult({ ...match, color: 'unknown', url }, movie, true);
+  }
+
   const candidates = rankCandidates(await search(netflixTitle, lane), 3, netflixTitle);
   if (!candidates.length) return { status: 'missing' };
 
@@ -128,7 +134,8 @@ async function lookup(netflixTitle, lane) {
   // Netflix title; usually that is the first one, so one page fetch.
   let fallback = null;
   for (const hit of candidates) {
-    const result = toResult(hit, parseMovie(await fetchCsfd(movieUrl(hit.id), 'movie')), netflixTitle);
+    const movie = parseMovie(await fetchCsfd(movieUrl(hit.id), 'movie'));
+    const result = toResult(hit, movie, namesMatch(movie, netflixTitle));
     if (result.confident) return result;
     fallback ??= result;
   }
@@ -137,11 +144,11 @@ async function lookup(netflixTitle, lane) {
 
 // Fetch from ČSFD and store. Errors and bot checks are not stored, so the next
 // view of the tile tries again.
-function refresh(key, netflixTitle, lane) {
+function refresh(key, netflixTitle, netflixId, lane) {
   if (inFlight.has(key)) return inFlight.get(key);
   const job = (async () => {
     try {
-      const data = await lookup(netflixTitle, lane);
+      const data = await lookup(netflixTitle, netflixId, lane);
       const fresh = data.status === 'ok' ? FRESH_FOUND : FRESH_MISSING;
       const now = Date.now();
       // Content scripts watch storage, so every open Netflix tab gets this too.
@@ -162,23 +169,23 @@ function refresh(key, netflixTitle, lane) {
   return job;
 }
 
-async function getRating(netflixTitle, lane) {
-  const key = cacheKey(netflixTitle);
+async function getRating(netflixTitle, netflixId, lane) {
+  const key = cacheKey(netflixTitle, netflixId);
   if (key === 'v2:') return { status: 'missing' };
 
   const cached = (await chrome.storage.local.get(key))[key];
   if (cached) {
     // Stale (old, or matched by an older version): show it, refresh quietly.
-    if (cached.expires <= Date.now() || cached.match !== MATCH_VERSION) refresh(key, netflixTitle, 'low');
+    if (cached.expires <= Date.now() || cached.match !== MATCH_VERSION) refresh(key, netflixTitle, netflixId, 'low');
     return cached.data;
   }
-  return refresh(key, netflixTitle, lane);
+  return refresh(key, netflixTitle, netflixId, lane);
 }
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type === 'csfd-rating' && typeof msg.title === 'string') {
     const lane = msg.priority === 'low' ? 'low' : 'high';
-    getRating(msg.title, lane).then(sendResponse, (err) =>
+    getRating(msg.title, msg.netflixId, lane).then(sendResponse, (err) =>
       sendResponse({ status: 'error', reason: String(err?.message ?? err) })
     );
     return true; // async response

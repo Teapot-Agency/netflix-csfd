@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Netflix + ČSFD hodnotenie",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "description": "Zobrazuje hodnotenie z ČSFD priamo na dlaždiciach filmov a seriálov na Netflixe. Neoficiálny prototyp.",
   "permissions": ["storage"],
   "host_permissions": ["https://www.csfd.cz/*"],
