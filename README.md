@@ -2,12 +2,27 @@
 
 Neoficiálny prototyp Chrome rozšírenia (Manifest V3), ktoré na dlaždiciach Netflixu ukazuje hodnotenie z [ČSFD](https://www.csfd.cz). Nie je prepojené s Netflixom ani s ČSFD.
 
-## Inštalácia
+[Inštalácia v slovenčine](#inštalácia-v-chrome-sk) · [Installation in English](#install-in-chrome-en)
 
-1. Otvor `chrome://extensions` a zapni **Režim pre vývojárov**.
-2. Klikni na **Načítať rozbalené** a vyber tento priečinok.
-3. Otvor raz v tej istej Chrome [csfd.cz](https://www.csfd.cz) a nechaj ho dokončiť overenie prehliadača.
-4. Obnov Netflix.
+## Inštalácia v Chrome (SK)
+
+1. V tomto repozitári na GitHube klikni na **Code → Download ZIP** a stiahnutý ZIP rozbaľ.
+2. V Chrome otvor novú kartu, zadaj `chrome://extensions` a zapni **Režim pre vývojárov** (**Developer mode**).
+3. Klikni na **Načítať rozbalené** (**Load unpacked**) a vyber rozbalený priečinok, v ktorom je priamo súbor `manifest.json`.
+4. V rovnakom profile Chrome otvor [csfd.cz](https://www.csfd.cz/) a ak sa zobrazí overenie prehliadača, nechaj ho dokončiť.
+5. Otvor alebo obnov [Netflix](https://www.netflix.com/). Hodnotenia ČSFD sa zobrazia na dlaždiciach filmov a seriálov.
+
+Na inštaláciu stačí Chrome a rozbalený priečinok. Priečinok si ponechaj, Chrome z neho načítava rozšírenie.
+
+## Install in Chrome (EN)
+
+1. In this GitHub repository, click **Code → Download ZIP**, then extract the downloaded ZIP.
+2. In Chrome, open a new tab, enter `chrome://extensions`, and turn on **Developer mode**.
+3. Click **Load unpacked** and select the extracted folder that directly contains `manifest.json`.
+4. Open [csfd.cz](https://www.csfd.cz/) in the same Chrome profile. If a browser verification screen appears, let the check finish.
+5. Open or refresh [Netflix](https://www.netflix.com/). ČSFD ratings will appear on movie and series tiles.
+
+You only need Chrome and the extracted folder. Keep the folder in place because Chrome loads the extension from it.
 
 ## Ako to funguje
 
