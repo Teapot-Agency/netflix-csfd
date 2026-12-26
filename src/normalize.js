@@ -21,6 +21,7 @@ const csfdMatchesByTitleId = new Map([
   ['hbo:e7dc7b3a-a494-4ef1-8107-f4308aa6bbf7', { id: 236957, title: 'Duna', year: 2021 }],
   // The 2026 series carries the name of the 2001 film.
   ['hbo:9d3f89d6-da94-4780-88d1-d12a36887992', { id: 1558544, title: 'Harry Potter', year: 2026 }],
+  ['hbo:c235a32b-2955-45b0-a91e-ab342384036a', { id: 1558544, title: 'Harry Potter', year: 2026 }], // with ASL
   // John Woo's Paris remake, not his 1989 film or Fincher's.
   ['hbo:cbe88f38-3c9e-45cb-a604-a57f878bc184', { id: 1429573, title: 'Killer', year: 2024 }]
 ]);
@@ -45,7 +46,7 @@ globalThis.ncsfdNetflixId = function netflixIdFromHref(href) {
 globalThis.ncsfdHboTile = function hboTileFromHref(href) {
   const m = String(href ?? '').match(/\/(movie|show|mini-series|standalone|topical)\/([0-9a-f-]{36})(?:[/?#]|$)/);
   if (!m) return null;
-  const kind = { movie: 'movie', show: 'series', 'mini-series': 'series' }[m[1]] ?? null;
+  const kind = { movie: 'movie', show: 'series', 'mini-series': 'series' }[m[1]] ?? 'other';
   return { id: `hbo:${m[2]}`, kind };
 };
 
@@ -65,14 +66,14 @@ globalThis.ncsfdHboYear = function hboYearFromLabel(label) {
   return year ? +year : null;
 };
 
-// `kind` ('movie' | 'series') is known on HBO Max only; it keeps a film and a
+// `kind` ('movie' | 'series' | 'other' for specials) is known on HBO Max only; it keeps a film and a
 // series of the same name apart. Netflix keys stay as they were.
 globalThis.ncsfdCacheKey = (title, titleId, kind, year) => {
   const match = globalThis.ncsfdKnownMatch(titleId);
   if (match) return `v2:${titleId.startsWith('hbo:') ? '' : 'netflix:'}${titleId}:${match.id}`;
   const name = globalThis.ncsfdNormalizeTitle(title);
   if (!kind) return `v2:${name}`;
-  return `v2:hbo:${kind}:${year ?? ''}:${name}`;
+  return `v2:hbo2:${kind}:${year ?? ''}:${name}`;
 };
 
 // Bump when matching changes: older stored entries are then shown as they are

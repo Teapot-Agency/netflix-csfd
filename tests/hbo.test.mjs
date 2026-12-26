@@ -16,15 +16,15 @@ test('HBO Max link gives ID and kind; sport and videos are ignored', () => {
   assert.deepEqual(globalThis.ncsfdHboTile(`/movie/${uuid}`), { id: `hbo:${uuid}`, kind: 'movie' });
   assert.deepEqual(globalThis.ncsfdHboTile(`/show/${uuid}?x=1`), { id: `hbo:${uuid}`, kind: 'series' });
   assert.equal(globalThis.ncsfdHboTile(`/mini-series/${uuid}`).kind, 'series');
-  assert.equal(globalThis.ncsfdHboTile(`/standalone/${uuid}`).kind, null);
+  assert.equal(globalThis.ncsfdHboTile(`/standalone/${uuid}`).kind, 'other');
   assert.equal(globalThis.ncsfdHboTile(`/sport/${uuid}`), null);
   assert.equal(globalThis.ncsfdHboTile(`/video/watch/${uuid}`), null);
 });
 
 test('film and series of the same name have separate cache keys, Netflix keys are unchanged', () => {
   assert.equal(cacheKey('From'), 'v2:from');
-  assert.equal(cacheKey('From', `hbo:${uuid}`, 'movie'), 'v2:hbo:movie::from');
-  assert.equal(cacheKey('From', `hbo:${uuid}`, 'series'), 'v2:hbo:series::from');
+  assert.equal(cacheKey('From', `hbo:${uuid}`, 'movie'), 'v2:hbo2:movie::from');
+  assert.equal(cacheKey('From', `hbo:${uuid}`, 'series'), 'v2:hbo2:series::from');
   assert.equal(cacheKey('Dune', '81199139'), 'v2:netflix:81199139:236957');
   assert.equal(cacheKey('Dune', 'hbo:e7dc7b3a-a494-4ef1-8107-f4308aa6bbf7', 'movie'), 'v2:hbo:e7dc7b3a-a494-4ef1-8107-f4308aa6bbf7:236957');
 });
@@ -47,13 +47,28 @@ test('hits of the right kind and year are opened first', () => {
   assert.ok(kindCandidates(batman, 'The Batman', 'movie').some((r) => r.id === 1));
 });
 
-const page = (id, year, votes, sameName = true, sameKind = true) => ({ result: { id, year, votes }, sameName, sameKind });
+const page = (id, year, votes, names = ['X'], sameName = true, sameKind = true) => ({
+  result: { id, year, votes }, names, sameName, sameKind
+});
+const pick = (opened, title = 'X', year = null) => {
+  const r = chooseOpened(opened, title, year);
+  return r && [r.id, r.confident];
+};
 
 test('year decides, otherwise votes; an unclear choice is only a guess', () => {
   const pages = [page(2, 1943, 300), page(1, 2022, 30000)];
-  assert.deepEqual([chooseOpened(pages, 1943).id, chooseOpened(pages, 1943).confident], [2, true]);
-  assert.deepEqual([chooseOpened(pages).id, chooseOpened(pages).confident], [1, true]);
-  assert.equal(chooseOpened([page(1, 1989, 5000), page(2, 2023, 9000)]).confident, false);
-  assert.equal(chooseOpened([page(1, 2001, 90000, true, false)]).confident, false);
-  assert.equal(chooseOpened([]), null);
+  assert.deepEqual(pick(pages, 'X', 1943), [2, true]);
+  assert.deepEqual(pick(pages), [1, true]);
+  assert.deepEqual(pick([page(1, 2017, 2600), page(2, 2024, 257)]), [1, false]); // Thelma
+  assert.deepEqual(pick([page(1, 1995, 9000)], 'X', 2021), null); // only a namesake of another year
+  assert.deepEqual(pick([page(1, 2001, 90000, ['X'], true, false)]), [1, false]);
+  assert.equal(pick([]), null);
+});
+
+test('an unrelated hit is not shown as a guess', () => {
+  const other = (year, names) => [page(1, year, 100, names, false)];
+  assert.equal(pick(other(2006, ['Parfém', 'Perfume: The Story of a Murderer']), 'A Story of Derry', 2026), null);
+  assert.equal(pick(other(2019, ['Game of Thrones: The Last Watch']), 'Game of Thrones: Fireplace'), null);
+  assert.equal(pick(other(2026, ['Harry Potter']), 'Harry Potter: The Official Series Podcast'), null);
+  assert.deepEqual(pick(other(2021, ['Ted Bundy: A Faking It Special']), 'Faking It: Ted Bundy', 2021), [1, false]);
 });

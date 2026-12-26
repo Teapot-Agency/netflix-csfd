@@ -55,7 +55,8 @@ Pri zoradení idú hore filmy s hodnotením, pod nimi tie, ktoré sa ešte nač�
 Funguje rovnako ako na Netflixe (odznaky, skrývanie, rebríček, zoradenie vo vyhľadávaní), s týmito rozdielmi:
 
 - Odkaz dlaždice prezradí, či ide o film alebo seriál, takže sa rovnomenný film a seriál nepomiešajú (napr. Harry Potter).
-- Vo vyhľadávaní HBO Max uvádza rok filmu, takže sa vyberie verzia z toho roku. V riadkoch rok chýba, preto sa porovná počet hlasov na ČSFD. Keď nie je jasný víťaz, odznak má `~`.
+- Vo vyhľadávaní HBO Max uvádza rok filmu, takže sa vyberie verzia z toho roku. Rok si rozšírenie zapamätá a použije ho aj v riadkoch, kde ho HBO Max neuvádza. Kým ho nepozná, porovná počet hlasov na ČSFD; keď nie je jasný víťaz, odznak má `~`.
+- Keď sa na ČSFD nenájde nič podobné (napr. krb či podcast k seriálu), ukáže sa `ČSFD –`, nie hodnotenie iného titulu.
 - Pri zoradení podľa hodnotenia sú šport a videá na konci.
 - Šport, kanály, jednotlivé videá a „Continue Watching“ odznak nemajú a nikdy sa neskrývajú.
 

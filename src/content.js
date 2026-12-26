@@ -10,6 +10,7 @@
   const CSFD_HOME = 'https://www.csfd.cz/';
   const MAX_ATTEMPTS = 3;
   const SETTINGS_KEY = 'ncsfd:settings';
+  const YEARS_KEY = 'ncsfd:hbo-years';
 
   // Netflix 2026 UI: a[data-uia="standard-card"|"progress-card"][aria-label="<title>"]
   //   > [data-uia="card-image-focus-host"] > div > img
@@ -42,6 +43,24 @@
   const attempts = new Map(); // key -> failed tries in this tab
   const settings = { sort: 'netflix', hideBelow: 60 };
   let ready = false; // nothing is requested before the stored cache is in `known`
+
+  // HBO Max shows a film's year in search only. Remember it by title ID, so the
+  // same film gets the right namesake in rows too.
+  const years = new Map();
+  let yearsTimer = null;
+
+  function hboYear(titleId, label) {
+    const year = globalThis.ncsfdHboYear(label);
+    if (!titleId || !year) return years.get(titleId) ?? null;
+    if (years.get(titleId) !== year) {
+      years.set(titleId, year);
+      clearTimeout(yearsTimer);
+      yearsTimer = setTimeout(() => {
+        chrome.storage.local.set({ [YEARS_KEY]: Object.fromEntries(years) });
+      }, 1000);
+    }
+    return year;
+  }
 
   // ---------- tiles and badges ----------
 
@@ -151,7 +170,7 @@
     const title = tileTitle(container);
     if (!title) return null;
     const { id: titleId, kind } = tileIdentity(container);
-    const year = IS_HBO ? globalThis.ncsfdHboYear(container.getAttribute('aria-label')) : null;
+    const year = IS_HBO ? hboYear(titleId, container.getAttribute('aria-label')) : null;
     return { title, titleId, kind, year, key: cacheKey(title, titleId, kind, year) };
   }
 
@@ -634,6 +653,9 @@
     if (area !== 'local') return;
     let touched = false;
     for (const [key, change] of Object.entries(changes)) {
+      if (key === YEARS_KEY) {
+        for (const [id, year] of Object.entries(change.newValue ?? {})) years.set(id, year);
+      }
       if (key.startsWith('v2:') && change.newValue?.data) {
         known.set(key, change.newValue.data);
         stale.delete(key);
@@ -653,7 +675,9 @@
   chrome.storage.local.get(null).then((all) => {
     const now = Date.now();
     for (const [key, entry] of Object.entries(all)) {
-      if (key === SETTINGS_KEY) {
+      if (key === YEARS_KEY) {
+        for (const [id, year] of Object.entries(entry ?? {})) years.set(id, year);
+      } else if (key === SETTINGS_KEY) {
         if (entry?.sort) settings.sort = entry.sort;
         if (THRESHOLDS.includes(entry?.hideBelow)) settings.hideBelow = entry.hideBelow;
       }

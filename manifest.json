@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Netflix a HBO Max + ČSFD hodnotenie",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Zobrazuje hodnotenie z ČSFD priamo na dlaždiciach filmov a seriálov na Netflixe a HBO Max. Neoficiálny prototyp.",
   "permissions": ["storage"],
   "host_permissions": ["https://www.csfd.cz/*"],

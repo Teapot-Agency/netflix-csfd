@@ -139,7 +139,7 @@ const nearYear = (a, b) => a != null && b != null && Math.abs(a - b) <= 1;
 // One hit of the other kind stays as a last guess.
 export function kindCandidates(results, title, kind, year = null) {
   const usable = results.filter((r) => !SKIP_TYPES.has(r.type));
-  const own = usable.filter((r) => r.kind === kind);
+  const own = kind === 'other' ? usable : usable.filter((r) => r.kind === kind);
   const rated = own.filter((r) => r.color !== 'unknown');
   const wanted = normalizeTitle(title);
   const picked = new Set([
@@ -147,25 +147,50 @@ export function kindCandidates(results, title, kind, year = null) {
     ...rated.slice(0, 3),
     ...rated.filter((r) => normalizeTitle(r.title) === wanted).slice(0, 2),
     ...own.slice(0, 1),
-    ...usable.filter((r) => r.kind !== kind).slice(0, 1)
+    ...usable.filter((r) => !own.includes(r)).slice(0, 1)
   ]);
   return [...picked].slice(0, 6);
 }
 
-// Which opened page is the tile? `opened`: [{ result, sameName, sameKind }].
+// Specials that borrow the name of a film or series but are not it.
+const COMPANION = /\b(fireplace|yule log|podcast|ambient video|trailer)\b/;
+
+// Is a hit whose names differ from the tile's still worth showing as a guess?
+// At least half of the words must be shared: "Ted Bundy: A Faking It Special"
+// for "Faking It: Ted Bundy" is, "Perfume: The Story of a Murderer" for
+// "A Story of Derry" is not.
+function plausible(title, names) {
+  const wanted = normalizeTitle(title);
+  const words = new Set(wanted.split(' '));
+  return names.map(normalizeTitle).some((name) => {
+    const companion = wanted.match(COMPANION)?.[0];
+    if (companion && !name.includes(companion)) return false;
+    const other = new Set(name.split(' '));
+    const shared = [...words].filter((w) => other.has(w)).length;
+    return (2 * shared) / (words.size + other.size) >= 0.5;
+  });
+}
+
+// Which opened page is the tile? `opened`: [{ result, names, sameName, sameKind }].
 // Sure when the year fits, or when one namesake has far more votes than others.
-export function chooseOpened(opened, year = null) {
-  const names = opened.filter((o) => o.sameName && o.sameKind);
-  const exact = year ? names.find((o) => nearYear(o.result.year, year)) : null;
+// Null when nothing opened looks like the tile: no rating beats a wrong one.
+export function chooseOpened(opened, title, year = null) {
+  const named = opened.filter((o) => o.sameName && o.sameKind);
+  const exact = year ? named.find((o) => nearYear(o.result.year, year)) : null;
   if (exact) return { ...exact.result, confident: true };
-  const byVotes = [...names].sort((a, b) => (b.result.votes ?? 0) - (a.result.votes ?? 0));
+
+  const guess = (o) => ({ ...o.result, confident: false });
+  const yearOk = (o, by) => !year || (o.result.year != null && Math.abs(o.result.year - year) <= by);
+  const byVotes = named.filter((o) => yearOk(o, 3)).sort((a, b) => (b.result.votes ?? 0) - (a.result.votes ?? 0));
   if (byVotes.length) {
     const [first, second] = byVotes.map((o) => o.result.votes ?? 0);
-    const clear = byVotes.length === 1 || first >= 5 * Math.max(second, 1);
+    const clear = byVotes.length === 1 || first >= 20 * Math.max(second, 1);
     return { ...byVotes[0].result, confident: !year && clear };
   }
-  const guess = opened.find((o) => o.sameName) ?? opened[0];
-  return guess ? { ...guess.result, confident: false } : null;
+  const other =
+    opened.find((o) => o.sameName && yearOk(o, 1)) ??
+    opened.find((o) => yearOk(o, 1) && plausible(title, o.names));
+  return other ? guess(other) : null;
 }
 
 // Back-compat helper used by tests: the hit we try first.
