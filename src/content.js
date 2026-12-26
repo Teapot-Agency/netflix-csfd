@@ -1,4 +1,4 @@
-// Adds ČSFD rating badges to Netflix tiles and hides films under a chosen
+// Adds ČSFD rating badges to Netflix and HBO Max tiles and hides films under a chosen
 // rating (60 % by default). Grid pages (search) get a bar to sort by rating;
 // pages of rows get a dock with the same switch and a chart of the page.
 (() => {
@@ -14,11 +14,24 @@
   // Netflix 2026 UI: a[data-uia="standard-card"|"progress-card"][aria-label="<title>"]
   //   > [data-uia="card-image-focus-host"] > div > img
   // Older UI: .title-card-container > .title-card > a[aria-label] (+ .fallback-text).
-  const TILE_SELECTOR = [
+  const NETFLIX_TILES = [
     'a[data-uia="standard-card"][aria-label]',
     'a[data-uia="progress-card"][aria-label]',
     '.title-card-container'
   ].join(',');
+
+  // HBO Max 2026 UI: section > [data-testid="tileList"] > flex track
+  //   > tile wrapper > a[data-testid="<uuid>_tile"][aria-label] > image container.
+  // Search uses the same markup with a wrapping track. Class names are hashed
+  // except their "Styled..." prefix.
+  const HBO_TILES = ['movie', 'show', 'mini-series', 'standalone', 'topical']
+    .map((type) => `a[data-testid$="_tile"][href*="/${type}/"]`)
+    .join(',');
+
+  const IS_HBO = /(^|\.)hbomax\.com$/.test(location.hostname);
+  const SITE = IS_HBO ? 'HBO Max' : 'Netflix';
+  const TILE_SELECTOR = IS_HBO ? HBO_TILES : NETFLIX_TILES;
+  document.documentElement.dataset.ncsfdSite = IS_HBO ? 'hbo' : 'netflix';
 
   // Everything this tab knows: cache key -> data ({status, rating, ...}).
   // Seeded from storage once, then kept current by storage.onChanged, so a
@@ -33,6 +46,7 @@
   // ---------- tiles and badges ----------
 
   function tileTitle(container) {
+    if (IS_HBO) return globalThis.ncsfdHboTitle(container.getAttribute('aria-label'));
     const label =
       container.getAttribute('aria-label')?.trim() ||
       container.querySelector('a[aria-label]')?.getAttribute('aria-label')?.trim();
@@ -40,13 +54,16 @@
     return container.querySelector('.fallback-text')?.textContent?.trim() || null;
   }
 
-  function tileNetflixId(container) {
+  function tileIdentity(container) {
     const link = container.matches('a') ? container : container.querySelector('a[href]');
-    return globalThis.ncsfdNetflixId(link?.getAttribute('href'));
+    const href = link?.getAttribute('href');
+    if (IS_HBO) return globalThis.ncsfdHboTile(href) ?? { id: null, kind: null };
+    return { id: globalThis.ncsfdNetflixId(href), kind: null };
   }
 
   function badgeHost(container) {
     const host =
+      (IS_HBO && container.querySelector('[class*="StyledTileImageContainer"]')) ||
       container.querySelector('[data-uia="card-image-focus-host"]') ||
       container.querySelector('.boxart-container') ||
       container.querySelector('.title-card') ||
@@ -102,7 +119,7 @@
     if (data.status === 'verify') {
       badge.classList.add(`${BADGE}--muted`);
       badge.textContent = 'ČSFD ↻';
-      badge.title = 'ČSFD chce overiť prehliadač. Klikni, nechaj csfd.cz dokončiť overenie a obnov Netflix.';
+      badge.title = `ČSFD chce overiť prehliadač. Klikni, nechaj csfd.cz dokončiť overenie a obnov ${SITE}.`;
       badge.dataset.href = CSFD_HOME;
       return;
     }
@@ -133,8 +150,9 @@
   function tileLookup(container) {
     const title = tileTitle(container);
     if (!title) return null;
-    const netflixId = tileNetflixId(container);
-    return { title, netflixId, key: cacheKey(title, netflixId) };
+    const { id: titleId, kind } = tileIdentity(container);
+    const year = IS_HBO ? globalThis.ncsfdHboYear(container.getAttribute('aria-label')) : null;
+    return { title, titleId, kind, year, key: cacheKey(title, titleId, kind, year) };
   }
 
   function paint(container, { title, key }) {
@@ -159,11 +177,11 @@
   let inFlight = 0;
   const resent = new Map(); // key -> resends after a dropped answer
 
-  function request({ key, title, netflixId }, priority) {
+  function request({ key, title, titleId, kind, year }, priority) {
     if (!needsRequest(key)) return;
     requested.add(key);
     stale.delete(key);
-    waiting[priority === 'low' ? 'low' : 'high'].push({ key, title, netflixId, priority });
+    waiting[priority === 'low' ? 'low' : 'high'].push({ key, title, titleId, kind, year, priority });
     drain();
   }
 
@@ -179,10 +197,10 @@
     }
   }
 
-  async function ask({ key, title, netflixId, priority }) {
+  async function ask({ key, title, titleId, kind, year, priority }) {
     let data;
     try {
-      data = await chrome.runtime.sendMessage({ type: 'csfd-rating', title, netflixId, priority });
+      data = await chrome.runtime.sendMessage({ type: 'csfd-rating', title, titleId, kind, year, priority });
     } catch {
       if (chrome.runtime?.id) {
         // The service worker was stopped and restarted; ask again shortly.
@@ -191,7 +209,7 @@
         resent.set(key, retries);
         if (retries <= 5) {
           setTimeout(() => {
-            waiting[priority === 'low' ? 'low' : 'high'].push({ key, title, netflixId, priority });
+            waiting[priority === 'low' ? 'low' : 'high'].push({ key, title, titleId, kind, year, priority });
             drain();
           }, 1000);
           return;
@@ -341,6 +359,7 @@
   // CSS `order` on the grid items and hiding an attribute, so Netflix's React
   // keeps owning the nodes; nothing is moved in the DOM.
   function findGrid() {
+    if (IS_HBO) return findHboGrid();
     const gallery = document.querySelector('[data-uia="gallery"]');
     const card = gallery?.querySelector(TILE_SELECTOR);
     if (!card) return null;
@@ -354,6 +373,17 @@
     return null;
   }
 
+  // HBO Max grids are flex tracks that wrap; its rows are tracks that do not.
+  function findHboGrid() {
+    for (const list of document.querySelectorAll('[data-testid="tileList"]')) {
+      const grid = list.querySelector(TILE_SELECTOR)?.parentElement?.parentElement;
+      if (grid && getComputedStyle(grid).flexWrap === 'wrap') {
+        return { gallery: list.closest('section') ?? list, grid };
+      }
+    }
+    return null;
+  }
+
   let bar = null;
 
   function buildBar() {
@@ -362,7 +392,7 @@
     bar.innerHTML = `
       <span class="ncsfd-bar__brand">ČSFD</span>
       <div class="ncsfd-bar__group" role="group" aria-label="Poradie">
-        <button type="button" data-sort="netflix">Poradie Netflixu</button>
+        <button type="button" data-sort="netflix">${IS_HBO ? 'Poradie HBO Max' : 'Poradie Netflixu'}</button>
         <button type="button" data-sort="rating">Podľa hodnotenia</button>
       </div>
       <span class="ncsfd-bar__status" aria-live="polite"></span>`;
@@ -393,7 +423,7 @@
     const { gallery, grid } = found;
     if (!bar) buildBar();
     if (bar.nextElementSibling !== gallery) gallery.parentElement.insertBefore(bar, gallery);
-    const navHeight = document.querySelector('[data-uia="navigation"]')?.getBoundingClientRect().height;
+    const navHeight = document.querySelector(IS_HBO ? 'nav' : '[data-uia="navigation"]')?.getBoundingClientRect().height;
     const top = `${Math.round(navHeight || 0)}px`;
     if (navHeight && bar.style.top !== top) bar.style.top = top;
 
@@ -403,7 +433,12 @@
     let hidden = 0;
     for (const item of grid.children) {
       const tile = item.matches(TILE_SELECTOR) ? item : item.querySelector(TILE_SELECTOR);
-      if (!tile) continue;
+      if (!tile) {
+        // Sport and single videos on HBO Max have no rating: last when sorted.
+        const last = settings.sort === 'rating' ? '400' : '';
+        if (item.style.order !== last) item.style.order = last;
+        continue;
+      }
       total++;
       const data = known.get(tile.dataset.ncsfdKey);
       if (data?.status === 'ok' && data.rating != null) rated++;

@@ -130,6 +130,44 @@ export function rankCandidates(results, max = 3, netflixTitle = null) {
     .slice(0, max);
 }
 
+const nearYear = (a, b) => a != null && b != null && Math.abs(a - b) <= 1;
+
+// HBO Max says whether a tile is a film or a series, and sometimes its year.
+// Hits of that kind and year go first. Without a year several namesakes have to
+// be opened and compared by votes: ČSFD's own first hits (it lists the known
+// film first, under its Czech name) plus those titled exactly like the tile.
+// One hit of the other kind stays as a last guess.
+export function kindCandidates(results, title, kind, year = null) {
+  const usable = results.filter((r) => !SKIP_TYPES.has(r.type));
+  const own = usable.filter((r) => r.kind === kind);
+  const rated = own.filter((r) => r.color !== 'unknown');
+  const wanted = normalizeTitle(title);
+  const picked = new Set([
+    ...(year ? own.filter((r) => nearYear(r.year, year)).slice(0, 3) : []),
+    ...rated.slice(0, 3),
+    ...rated.filter((r) => normalizeTitle(r.title) === wanted).slice(0, 2),
+    ...own.slice(0, 1),
+    ...usable.filter((r) => r.kind !== kind).slice(0, 1)
+  ]);
+  return [...picked].slice(0, 6);
+}
+
+// Which opened page is the tile? `opened`: [{ result, sameName, sameKind }].
+// Sure when the year fits, or when one namesake has far more votes than others.
+export function chooseOpened(opened, year = null) {
+  const names = opened.filter((o) => o.sameName && o.sameKind);
+  const exact = year ? names.find((o) => nearYear(o.result.year, year)) : null;
+  if (exact) return { ...exact.result, confident: true };
+  const byVotes = [...names].sort((a, b) => (b.result.votes ?? 0) - (a.result.votes ?? 0));
+  if (byVotes.length) {
+    const [first, second] = byVotes.map((o) => o.result.votes ?? 0);
+    const clear = byVotes.length === 1 || first >= 5 * Math.max(second, 1);
+    return { ...byVotes[0].result, confident: !year && clear };
+  }
+  const guess = opened.find((o) => o.sameName) ?? opened[0];
+  return guess ? { ...guess.result, confident: false } : null;
+}
+
 // Back-compat helper used by tests: the hit we try first.
 export function pickCandidate(results) {
   return rankCandidates(results)[0] ?? null;

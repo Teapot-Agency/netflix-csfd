@@ -260,3 +260,12 @@
   color: #b3b3b3;
   cursor: default;
 }
+
+/* HBO Max: its labels sit top left and bottom centre, its menu top right. */
+[data-ncsfd-site="hbo"] .ncsfd-host > .ncsfd-badge {
+  top: 36px;
+}
+
+[data-ncsfd-site="hbo"] .ncsfd-bar {
+  margin: 0 60px 20px;
+}

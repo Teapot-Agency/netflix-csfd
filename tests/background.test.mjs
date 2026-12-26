@@ -46,7 +46,7 @@ test('Dune uses its verified Netflix ID and ignores the old namesake rating', as
   await import('../src/background.js');
 
   const request = (id) => new Promise((resolve) => {
-    assert.equal(onMessage({ type: 'csfd-rating', title: 'Dune', netflixId: id }, {}, resolve), true);
+    assert.equal(onMessage({ type: 'csfd-rating', title: 'Dune', titleId: id }, {}, resolve), true);
   });
   const result = await request(netflixId);
   assert.equal(result.year, 2021);
