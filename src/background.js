@@ -156,11 +156,12 @@ async function lookupKind(results, title, kind, year) {
     const movie = parseMovie(await fetchCsfd(movieUrl(hit.id), 'movie'));
     const sameName = namesMatch(movie, title);
     const result = toResult(hit, movie, false);
-    opened.push({ result, sameName, sameKind: hit.kind === kind });
-    if (!sameName || hit.kind !== kind) continue;
+    const sameKind = kind === 'other' || hit.kind === kind;
+    opened.push({ result, names: movie.names, sameName, sameKind });
+    if (!sameName || !sameKind) continue;
     if (year ? Math.abs((result.year ?? 0) - year) <= 1 : result.votes >= FAMOUS_VOTES) break;
   }
-  return chooseOpened(opened, year) ?? { status: 'missing' };
+  return chooseOpened(opened, title, year) ?? { status: 'missing' };
 }
 
 // Fetch from ČSFD and store. Errors and bot checks are not stored, so the next
@@ -206,7 +207,7 @@ async function getRating(title, titleId, kind, year, lane) {
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type === 'csfd-rating' && typeof msg.title === 'string') {
     const lane = msg.priority === 'low' ? 'low' : 'high';
-    getRating(msg.title, msg.titleId, ['movie', 'series'].includes(msg.kind) ? msg.kind : null, Number.isInteger(msg.year) ? msg.year : null, lane).then(sendResponse, (err) =>
+    getRating(msg.title, msg.titleId, ['movie', 'series', 'other'].includes(msg.kind) ? msg.kind : null, Number.isInteger(msg.year) ? msg.year : null, lane).then(sendResponse, (err) =>
       sendResponse({ status: 'error', reason: String(err?.message ?? err) })
     );
     return true; // async response
