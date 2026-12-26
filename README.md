@@ -1,6 +1,6 @@
-# Netflix + ČSFD
+# Netflix a HBO Max + ČSFD
 
-Neoficiálny prototyp Chrome rozšírenia (Manifest V3), ktoré na dlaždiciach Netflixu ukazuje hodnotenie z [ČSFD](https://www.csfd.cz). Nie je prepojené s Netflixom ani s ČSFD.
+Neoficiálny prototyp Chrome rozšírenia (Manifest V3), ktoré na dlaždiciach Netflixu a HBO Max ukazuje hodnotenie z [ČSFD](https://www.csfd.cz). Nie je prepojené s Netflixom, HBO Max ani s ČSFD.
 
 [Inštalácia v slovenčine](#inštalácia-v-chrome-sk) · [Installation in English](#install-in-chrome-en)
 
@@ -10,7 +10,7 @@ Neoficiálny prototyp Chrome rozšírenia (Manifest V3), ktoré na dlaždiciach 
 2. V Chrome otvor novú kartu, zadaj `chrome://extensions` a zapni **Režim pre vývojárov** (**Developer mode**).
 3. Klikni na **Načítať rozbalené** (**Load unpacked**) a vyber rozbalený priečinok, v ktorom je priamo súbor `manifest.json`.
 4. V rovnakom profile Chrome otvor [csfd.cz](https://www.csfd.cz/) a ak sa zobrazí overenie prehliadača, nechaj ho dokončiť.
-5. Otvor alebo obnov [Netflix](https://www.netflix.com/). Hodnotenia ČSFD sa zobrazia na dlaždiciach filmov a seriálov.
+5. Otvor alebo obnov [Netflix](https://www.netflix.com/) alebo [HBO Max](https://www.hbomax.com/). Hodnotenia ČSFD sa zobrazia na dlaždiciach filmov a seriálov.
 
 Na inštaláciu stačí Chrome a rozbalený priečinok. Priečinok si ponechaj, Chrome z neho načítava rozšírenie.
 
@@ -20,7 +20,7 @@ Na inštaláciu stačí Chrome a rozbalený priečinok. Priečinok si ponechaj, 
 2. In Chrome, open a new tab, enter `chrome://extensions`, and turn on **Developer mode**.
 3. Click **Load unpacked** and select the extracted folder that directly contains `manifest.json`.
 4. Open [csfd.cz](https://www.csfd.cz/) in the same Chrome profile. If a browser verification screen appears, let the check finish.
-5. Open or refresh [Netflix](https://www.netflix.com/). ČSFD ratings will appear on movie and series tiles.
+5. Open or refresh [Netflix](https://www.netflix.com/) or [HBO Max](https://www.hbomax.com/). ČSFD ratings will appear on movie and series tiles.
 
 You only need Chrome and the extracted folder. Keep the folder in place because Chrome loads the extension from it.
 
@@ -50,6 +50,15 @@ Nad mriežkou výsledkov (prilepená pod hlavičkou Netflixu):
 
 Pri zoradení idú hore filmy s hodnotením, pod nimi tie, ktoré sa ešte načítavajú (po načítaní sa presunú na svoje miesto), a na konci filmy bez priemeru alebo nenájdené. Keď zoscrolluješ na koniec, Netflix pridá ďalšie výsledky a tie sa zaradia rovnako. Nastavenie sa pamätá.
 
+### HBO Max
+
+Funguje rovnako ako na Netflixe (odznaky, skrývanie, rebríček, zoradenie vo vyhľadávaní), s týmito rozdielmi:
+
+- Odkaz dlaždice prezradí, či ide o film alebo seriál, takže sa rovnomenný film a seriál nepomiešajú (napr. Harry Potter).
+- Vo vyhľadávaní HBO Max uvádza rok filmu, takže sa vyberie verzia z toho roku. V riadkoch rok chýba, preto sa porovná počet hlasov na ČSFD. Keď nie je jasný víťaz, odznak má `~`.
+- Pri zoradení podľa hodnotenia sú šport a videá na konci.
+- Šport, kanály, jednotlivé videá a „Continue Watching“ odznak nemajú a nikdy sa neskrývajú.
+
 ### Odznaky
 
 | Odznak | Význam |
@@ -72,7 +81,7 @@ Klik na odznak otvorí film na ČSFD.
 - Dlaždica na Netflixe nemá rok, takže pri rovnakých názvoch môže vybrať zlý film (preto `~`).
 - Hodnotenie sa zatiaľ neukazuje v náhľade po prejdení myšou ani v detaile filmu.
 - Prvé načítanie veľkej mriežky trvá (zhruba 2–3 tituly za sekundu); ďalšie návštevy idú z cache.
-- Selektory Netflixu sa môžu kedykoľvek zmeniť.
+- Selektory Netflixu a HBO Max sa môžu kedykoľvek zmeniť.
 
 ## Testy
 

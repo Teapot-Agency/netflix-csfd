@@ -1,7 +1,9 @@
 import {
   cacheKey,
+  chooseOpened,
   MATCH_VERSION,
   isBotChallenge,
+  kindCandidates,
   movieUrl,
   namesMatch,
   parseMovie,
@@ -110,16 +112,16 @@ function toResult(hit, movie, confident) {
   };
 }
 
-async function search(netflixTitle, lane) {
-  for (const query of searchQueries(netflixTitle)) {
+async function search(title, lane) {
+  for (const query of searchQueries(title)) {
     const results = parseSearch(await fetchCsfd(searchUrl(query), lane));
     if (results.length) return results;
   }
   return [];
 }
 
-async function lookup(netflixTitle, netflixId, lane) {
-  const match = globalThis.ncsfdKnownMatch(netflixId);
+async function lookup(title, titleId, kind, year, lane) {
+  const match = globalThis.ncsfdKnownMatch(titleId);
   if (match) {
     const url = movieUrl(match.id);
     const movie = parseMovie(await fetchCsfd(url, lane));
@@ -127,36 +129,55 @@ async function lookup(netflixTitle, netflixId, lane) {
     return toResult({ ...match, color: 'unknown', url }, movie, true);
   }
 
-  const candidates = rankCandidates(await search(netflixTitle, lane), 3, netflixTitle);
+  const results = await search(title, lane);
+  if (kind) return lookupKind(results, title, kind, year);
+
+  const candidates = rankCandidates(results, 3, title);
   if (!candidates.length) return { status: 'missing' };
 
   // Open hits in ČSFD's order and stop at the first whose names include the
-  // Netflix title; usually that is the first one, so one page fetch.
+  // tile's title; usually that is the first one, so one page fetch.
   let fallback = null;
   for (const hit of candidates) {
     const movie = parseMovie(await fetchCsfd(movieUrl(hit.id), 'movie'));
-    const result = toResult(hit, movie, namesMatch(movie, netflixTitle));
+    const result = toResult(hit, movie, namesMatch(movie, title));
     if (result.confident) return result;
     fallback ??= result;
   }
   return fallback;
 }
 
+// HBO Max: compare namesakes, and stop early once the choice is certain.
+const FAMOUS_VOTES = 20000;
+
+async function lookupKind(results, title, kind, year) {
+  const opened = [];
+  for (const hit of kindCandidates(results, title, kind, year)) {
+    const movie = parseMovie(await fetchCsfd(movieUrl(hit.id), 'movie'));
+    const sameName = namesMatch(movie, title);
+    const result = toResult(hit, movie, false);
+    opened.push({ result, sameName, sameKind: hit.kind === kind });
+    if (!sameName || hit.kind !== kind) continue;
+    if (year ? Math.abs((result.year ?? 0) - year) <= 1 : result.votes >= FAMOUS_VOTES) break;
+  }
+  return chooseOpened(opened, year) ?? { status: 'missing' };
+}
+
 // Fetch from ČSFD and store. Errors and bot checks are not stored, so the next
 // view of the tile tries again.
-function refresh(key, netflixTitle, netflixId, lane) {
+function refresh(key, title, titleId, kind, year, lane) {
   if (inFlight.has(key)) return inFlight.get(key);
   const job = (async () => {
     try {
-      const data = await lookup(netflixTitle, netflixId, lane);
+      const data = await lookup(title, titleId, kind, year, lane);
       const fresh = data.status === 'ok' ? FRESH_FOUND : FRESH_MISSING;
       const now = Date.now();
-      // Content scripts watch storage, so every open Netflix tab gets this too.
+      // Content scripts watch storage, so every open tab gets this too.
       await chrome.storage.local.set({ [key]: { data, saved: now, expires: now + fresh, match: MATCH_VERSION } });
       return data;
     } catch (err) {
       if (err instanceof VerifyNeeded) return { status: 'verify' };
-      console.warn('[netflix-csfd]', netflixTitle, err);
+      console.warn('[netflix-csfd]', title, err);
       return {
         status: 'error',
         reason: err?.name === 'TimeoutError' ? 'ČSFD neodpovedá' : String(err?.message ?? err)
@@ -169,23 +190,23 @@ function refresh(key, netflixTitle, netflixId, lane) {
   return job;
 }
 
-async function getRating(netflixTitle, netflixId, lane) {
-  const key = cacheKey(netflixTitle, netflixId);
-  if (key === 'v2:') return { status: 'missing' };
+async function getRating(title, titleId, kind, year, lane) {
+  const key = cacheKey(title, titleId, kind, year);
+  if (key.endsWith(':')) return { status: 'missing' };
 
   const cached = (await chrome.storage.local.get(key))[key];
   if (cached) {
     // Stale (old, or matched by an older version): show it, refresh quietly.
-    if (cached.expires <= Date.now() || cached.match !== MATCH_VERSION) refresh(key, netflixTitle, netflixId, 'low');
+    if (cached.expires <= Date.now() || cached.match !== MATCH_VERSION) refresh(key, title, titleId, kind, year, 'low');
     return cached.data;
   }
-  return refresh(key, netflixTitle, netflixId, lane);
+  return refresh(key, title, titleId, kind, year, lane);
 }
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type === 'csfd-rating' && typeof msg.title === 'string') {
     const lane = msg.priority === 'low' ? 'low' : 'high';
-    getRating(msg.title, msg.netflixId, lane).then(sendResponse, (err) =>
+    getRating(msg.title, msg.titleId, ['movie', 'series'].includes(msg.kind) ? msg.kind : null, Number.isInteger(msg.year) ? msg.year : null, lane).then(sendResponse, (err) =>
       sendResponse({ status: 'error', reason: String(err?.message ?? err) })
     );
     return true; // async response
